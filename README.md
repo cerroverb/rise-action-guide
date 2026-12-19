@@ -7,7 +7,7 @@ Rise Action Guide is a REFramework script for Monster Hunter Rise: Sunbreak that
 
 Known issues
 
-- Bowguns aren't supported yet. They turned out to be a lot harder than I expected because the game's move data for them doesn't have move names like the other weapons do, so there's nothing to build the list from. They're the next thing I plan to add.
+- Bowguns aren't supported yet. They turned out to be a lot harder than I expected because the game's move data for them doesn't have move names like the other weapons do, so there's nothing to build the list from. The names do exist in the game's text, so my plan is to find where the game itself connects each bowgun move to its name and read it from there. They're the next thing I plan to add.
 - Stamina is not checked, so a move that needs stamina is listed even when it cannot be done.
 
 Made for the Steam version of the game, version 16.0.2. Needs REFramework (https://github.com/cerroverb/REFramework-HDR/releases or https://github.com/praydog/REFramework). Install the release zip with Fluffy Mod Manager by dragging it into Fluffy and enabling it under Manage Mods, and uninstall it there too.
