@@ -4,7 +4,7 @@ Rise Action Guide is a REFramework script for Monster Hunter Rise: Sunbreak that
 - Switch skill moves are checked with the game's own check, so only the moves of the equipped switch skills are listed.
 - Moves that depend on the weapon's state are listed only while they are available, for example a gunlance with no shells or a bow charge level.
 - The list hides during cutscenes. It can also be hidden in the training area, which has its own move log.
-- Bowguns are not supported yet and show no list.
+- Bowguns are not supported yet. They turned out to be much harder than I expected: unlike the other weapons, the game's own move data for them has no move names, so there is nothing to build their list from. They are the next thing I plan to add.
 - Stamina is not checked, so a move that needs stamina is listed even when it cannot be done.
 
 Made for the Steam version of the game, version 16.0.2. Install REFramework (https://github.com/cerroverb/REFramework-HDR/releases or https://github.com/praydog/REFramework), then copy the reframework folder from the release zip into the game folder, next to MonsterHunterRise.exe, or install the zip with Fluffy Mod Manager. Files can be copied while the game runs and apply on the next start.
