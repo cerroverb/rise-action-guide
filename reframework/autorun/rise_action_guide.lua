@@ -1,4 +1,4 @@
--- Rise Action Guide v0.93: shows the follow-up moves of the hunter's current state everywhere, not only in
+-- Rise Action Guide v0.94: shows the follow-up moves of the hunter's current state everywhere, not only in
 -- the training area. Data: reframework/data/rise_action_guide/<weapon>.json, generated from the weapons' state machines.
 -- No hooks: it reads the current state-machine node once per frame.
 -- Switch-skill rows are checked with the game's own snow.player.fsm.FsmCommandBase.checkReplace. Wirebug rows use the game's
@@ -108,6 +108,8 @@ local PAD = {
 local DIR = { U = " up", D = " down", L = " left", R = " right" }
 
 local function button(k)      -- Switch-style tag name to an Xbox pad label
+    -- The gunners' Silkbind button is RB: light bowgun RB + Y started Silkbind Glide in game (2026-12-19), RT + Y did not.
+    if k == "Gunner_RT" then return "RB" end
     k = k:gsub("^Blader_", ""):gsub("^Gunner_", ""):gsub("^Bowgun_", ""):gsub("^Bow_", ""):gsub("_SP$", "")
     local hold = ""
     if k:find("_LONG$") then
@@ -125,6 +127,24 @@ local function plain(s)
     return (s:gsub("<[^>]*>", ""))
 end
 
+-- Bowgun moves without a move-list name carry SWITCH_NAME + the switch skill's ActionId: their name is the one the
+-- switch skill menu shows. Some of those names only point to another text (<REF name>), which is read by its name.
+local SWITCH_NAME = 10000
+local function switch_name(id)
+    local msg = sdk.find_type_definition("via.gui.message")
+    local list = sdk.get_managed_singleton("snow.data.SystemDataManager"):get_field("_SwitchActionSystem"):call("get_AllActionDataList")
+    for i = 0, list:call("get_Count") - 1 do
+        local action = list:call("get_Item", i)
+        if action:call("get_ActionId") == id then
+            local s = action:call("get_Name")
+            local ref = s:match("^<REF ([%w_]+)>$")
+            if ref then s = msg:get_method("get(System.Guid)"):call(nil, msg:get_method("getGuidByName(System.String)"):call(nil, ref)) end
+            return s
+        end
+    end
+    return ""
+end
+
 -- Button text and move name of a row in the player's language, from the game's training move list.
 -- The helper is made per lookup: a kept one is freed under the script by REFramework builds older than b41a1b2.
 local function text_once(cmd, name)
@@ -133,10 +153,11 @@ local function text_once(cmd, name)
     pcall(function() combo:call(".ctor") end)
     msg_get = msg_get or sdk.find_type_definition("via.gui.message"):get_method("get(System.Guid)")
     local SET_COMBO = "setAttackCombo(snow.player.PlayerAttackNameIUDefine.Command, snow.player.PlayerAttackNameIUDefine.AttackNameID)"
-    combo:call(SET_COMBO, cmd, name)
+    combo:call(SET_COMBO, cmd, name < SWITCH_NAME and name or -1)
     local cmd_text, name_text = "", ""
     if cmd >= 0 then cmd_text = msg_get:call(nil, combo:call("get_CommandMessageId")) end      -- -1 = no button text
-    if name >= 0 then name_text = msg_get:call(nil, combo:call("get_AttackMessageId")) end
+    if name >= SWITCH_NAME then name_text = switch_name(name - SWITCH_NAME)
+    elseif name >= 0 then name_text = msg_get:call(nil, combo:call("get_AttackMessageId")) end
     return cmd_text, name_text
 end
 
