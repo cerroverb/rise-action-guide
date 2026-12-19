@@ -1,5 +1,6 @@
 # A pushed tag such as v0.89 makes the release zip, publishes it on GitHub with the tag message as notes, and uploads it
-# to Nexus Mods as a new version of the main file once the NEXUS_FILE_ID variable and NEXUSMODS_API_KEY secret are set.
+# to Nexus Mods as a new version of the main file once the NEXUS_FILE_ID variable and NEXUSMODS_API_KEY secret are set,
+# with the tag message as the Nexus changelog (NEXUS_MOD_ID variable).
 name: Release
 
 on:
@@ -25,6 +26,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$GITHUB_REF_NAME" --notes-from-tag
 
+      - name: Tag message
+        id: notes
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          { echo 'text<<END_OF_NOTES'; git tag -l --format='%(contents)' "$GITHUB_REF_NAME"; echo END_OF_NOTES; } >> "$GITHUB_OUTPUT"
+
       - name: Version without the v
         id: version
         run: echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
@@ -41,3 +48,5 @@ jobs:
           description: Install it with Fluffy Mod Manager by dragging this zip into Fluffy and enabling it under Manage Mods. Or copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Needs REFramework.
           archive_existing_version: true
           update_mod_version: true
+          mod_id: ${{ vars.NEXUS_MOD_ID }}
+          changelog: ${{ steps.notes.outputs.text }}
