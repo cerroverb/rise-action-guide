@@ -1,0 +1,41 @@
+# A pushed tag such as v0.89 makes the release zip, publishes it on GitHub with the tag message as notes, and uploads it
+# to Nexus Mods as a new version of the main file once the NEXUS_FILE_ID variable and NEXUSMODS_API_KEY secret are set.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      ZIP: RiseActionGuide-${{ github.ref_name }}.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Zip the mod
+        run: zip -r "$ZIP" reframework LICENSE
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$GITHUB_REF_NAME" --notes-from-tag
+
+      - name: Version without the v
+        id: version
+        run: echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Nexus Mods
+        if: vars.NEXUS_FILE_ID != ''
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ vars.NEXUS_FILE_ID }}
+          filename: ${{ env.ZIP }}
+          version: ${{ steps.version.outputs.number }}
+          archive_existing_version: true
+          update_mod_version: true
