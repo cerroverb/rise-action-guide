@@ -1,4 +1,4 @@
-Rise Action Guide is a REFramework script for Monster Hunter Rise: Sunbreak that shows which moves can follow the one the hunter is doing, with their buttons, for 12 of the 14 weapons. It works everywhere, in the village, the hub, quests and the training area, and the move just done is shown to the left of the list. It is modeled after the action guide in Monster Hunter: World and Monster Hunter Wilds.
+Rise Action Guide is a REFramework script for Monster Hunter Rise: Sunbreak that shows which moves can follow the one the hunter is doing, with their buttons, for 12 of the 14 weapons. It works everywhere, in the village, the hub, quests and the training area, and the move just done is shown to the left of the list. It is modeled after the action guide in Monster Hunter World and Monster Hunter Wilds.
 
 - The list is drawn with the game's own text and button icons, and move names come from the game's own text.
 - Switch skill moves are checked with the game's own check, so only the moves of the equipped switch skills are listed.
