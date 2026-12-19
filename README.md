@@ -12,7 +12,7 @@ Known issues
 
 Made for the Steam version of the game, version 16.0.2. Needs REFramework (https://github.com/cerroverb/REFramework-HDR/releases or https://github.com/praydog/REFramework). Install the release zip with Fluffy Mod Manager by dragging it into Fluffy and enabling it under Manage Mods, and uninstall it there too.
 
-Manual install: copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Files can be copied while the game runs and apply on the next start. To uninstall by hand, delete reframework/autorun/rise_action_guide.lua and the folder reframework/data/rise_action_guide.
+To install by hand, copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Files can be copied while the game runs and apply on the next start. To uninstall by hand, delete reframework/autorun/rise_action_guide.lua and the folder reframework/data/rise_action_guide.
 
 The settings are in the REFramework menu under Script Generated UI, Rise Action Guide, and are saved to reframework/data/rise_action_guide_config.json.
 
