@@ -1,8 +1,8 @@
--- Rise Action Guide v0.94: shows the follow-up moves of the hunter's current state everywhere, not only in
+-- Rise Action Guide v0.95: shows the follow-up moves of the hunter's current state everywhere, not only in
 -- the training area. Data: reframework/data/rise_action_guide/<weapon>.json, generated from the weapons' state machines.
 -- No hooks: it reads the current state-machine node once per frame.
 -- Switch-skill rows are checked with the game's own snow.player.fsm.FsmCommandBase.checkReplace. Wirebug rows use the game's
--- ready wirebug count and skill costs (wire_ok); stamina is not checked.
+-- ready wirebug count and skill costs (wire_ok); rows that need stamina ask the game's own check.
 -- Settings (REFramework menu > Rise Action Guide); saved to reframework/data/rise_action_guide_config.json
 
 local CFG_FILE = "rise_action_guide_config.json"
@@ -73,6 +73,11 @@ do
     end
 end
 
+-- Per weapon, a state's name id -> the name id of the row that leads there when no row carries the state's own name,
+-- for the press mark: light bowgun Elemental Reload runs in the states named Reload, a heavy bowgun charge releases
+-- into the states named Fire.
+local TWINS = {}
+
 -- a weapon's table is read the first time that weapon is used (reading all 14 at once stalls a frame)
 local function data_for(weapon)
     if DATA[weapon] ~= nil then return DATA[weapon] end
@@ -90,6 +95,7 @@ local function data_for(weapon)
         end
     end
     DATA[weapon] = d.nodes
+    TWINS[weapon] = d.twins or {}
     return d.nodes
 end
 
@@ -381,7 +387,11 @@ local COND = {
     GL_FIRE_COOLED = 2061,      -- gunlance Wyvern's Fire has cooled down
     GL_SHELLS_LEFT = 2062,
     BOW_CHARGE_LV2 = 2063,      -- bow charge level Lv2 or higher
+    COMMON = 3000,              -- + the command's common condition (row field cc), asked through the game's check
 }
+-- Common conditions that need stamina (CommandConditionCommon 1 CmnStaminaEnoughEscape, 4 wirebug and stamina);
+-- the others are wirebug counts, which wire_ok reads with the skill's own cost.
+local STAMINA_CONDS = { [1] = true, [4] = true }
 local STATE_SELECTOR = 100      -- a row slot from 100 up is a state selector: live condition COND.GLAIVE_EXTRACT + slot - 100
 local GLAIVE_EXTRACT_FIELDS = { [0] = "_RedExtractiveTime", [1] = "_WhiteExtractiveTime", [2] = "_OrangeExtractiveTime" }
 local LS_GAUGE_FIELD = "_LongSwordGaugeLv"      -- 3 at the red gauge
@@ -424,8 +434,17 @@ local function game_condition_ok(wc)
     return cmd:call("checkCommandCondition", st.pl)
 end
 
+-- PlayerFsm2Command.checkCommandCondition(player) on a helper object whose _ConditionCommonEnum is set: false with too
+-- little stamina for a dodge (checked in game 2026-12-19 with the stamina set to 0)
+local function common_condition_ok(cc)
+    local cmd = sdk.find_type_definition("snow.player.fsm.PlayerFsm2Command"):create_instance(false)
+    cmd:set_field("_ConditionCommonEnum", cc)
+    return cmd:call("checkCommandCondition", st.pl)
+end
+
 local function wc_once(wc)
     local pl = st.pl
+    if wc >= COND.COMMON then return common_condition_ok(wc - COND.COMMON) end
     if wc == COND.BOW_COATING_SET then return pl:call("isSetBottle") end
     if wc == COND.GL_FIRE_COOLED then return not pl:call("isOverHeat") end
     if wc == COND.GL_SHELLS_LEFT then return pl:call("get_BulletCount") > 0 end
@@ -550,6 +569,7 @@ local function row_available(r, frame)
     if not wp_ok(r.wc) then return false end
     if r.wk and not wp_ok(COND.INPUT_RULE + r.wk) then return false end
     if not cfg.show_wire and is_wire_row(r) then return false end
+    if r.cc and STAMINA_CONDS[r.cc] and not wp_ok(COND.COMMON + r.cc) then return false end
     return wire_ok(r.cc or 0, r.ws) and switch_skills_ok(r)
 end
 
@@ -1163,6 +1183,12 @@ local function mark_pressed(tag)
     local hit, line
     for i, r in ipairs(st.last) do
         if r.tn == tag[2] then hit, line = r, i end
+    end
+    local twin = st.ptype and TWINS[PTYPE[st.ptype]] and TWINS[PTYPE[st.ptype]][tostring(tag[2])]
+    if not hit and twin then
+        for i, r in ipairs(st.last) do
+            if r.tn == twin then hit, line = r, i end
+        end
     end
     if not hit and st.last.alt and st.last.alt[tag[2]] then
         hit = st.last.alt[tag[2]]
