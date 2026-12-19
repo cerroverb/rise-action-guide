@@ -10,9 +10,9 @@ Known issues
 - Bowguns aren't supported yet. They turned out to be a lot harder than I expected because the game's move data for them doesn't have move names like the other weapons do, so there's nothing to build the list from. They're the next thing I plan to add.
 - Stamina is not checked, so a move that needs stamina is listed even when it cannot be done.
 
-Made for the Steam version of the game, version 16.0.2. Install REFramework (https://github.com/cerroverb/REFramework-HDR/releases or https://github.com/praydog/REFramework), then copy the reframework folder from the release zip into the game folder, next to MonsterHunterRise.exe, or install the zip with Fluffy Mod Manager. Files can be copied while the game runs and apply on the next start.
+Made for the Steam version of the game, version 16.0.2. Needs REFramework (https://github.com/cerroverb/REFramework-HDR/releases or https://github.com/praydog/REFramework). Install the release zip with Fluffy Mod Manager by dragging it into Fluffy and enabling it under Manage Mods, and uninstall it there too.
 
-To uninstall, delete reframework/autorun/rise_action_guide.lua and the folder reframework/data/rise_action_guide.
+Manual install: copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Files can be copied while the game runs and apply on the next start. To uninstall by hand, delete reframework/autorun/rise_action_guide.lua and the folder reframework/data/rise_action_guide.
 
 The settings are in the REFramework menu under Script Generated UI, Rise Action Guide, and are saved to reframework/data/rise_action_guide_config.json.
 
