@@ -37,5 +37,7 @@ jobs:
           file_id: ${{ vars.NEXUS_FILE_ID }}
           filename: ${{ env.ZIP }}
           version: ${{ steps.version.outputs.number }}
+          display_name: Rise Action Guide
+          description: Install it with Fluffy Mod Manager by dragging this zip into Fluffy and enabling it under Manage Mods. Or copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Needs REFramework.
           archive_existing_version: true
           update_mod_version: true
