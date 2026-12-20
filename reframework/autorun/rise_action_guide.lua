@@ -1,41 +1,37 @@
--- Rise Action Guide v0.95: shows the follow-up moves of the hunter's current state everywhere, not only in
--- the training area. Data: reframework/data/rise_action_guide/<weapon>.json, generated from the weapons' state machines.
--- No hooks: it reads the current state-machine node once per frame.
--- Switch-skill rows are checked with the game's own snow.player.fsm.FsmCommandBase.checkReplace. Wirebug rows use the game's
--- ready wirebug count and skill costs (wire_ok); rows that need stamina ask the game's own check.
+-- Rise Action Guide v0.96: the moves that can follow the hunter's current move, with their buttons, everywhere
 -- Settings (REFramework menu > Rise Action Guide); saved to reframework/data/rise_action_guide_config.json
 
 local CFG_FILE = "rise_action_guide_config.json"
 local LOG_FILE = "rise_action_guide_log.txt"
-local CFG_VERSION = 3      -- settings saved before this version keep the new defaults for color and only_open
+local CFG_VERSION = 3      -- raise to reset color and only_open in saved settings to the defaults
 
 local cfg = {
     enabled = true,
     hide_target_icon = true,
-    native = true,         -- draw with the game's own text objects (game font, real button icons); off = REFramework text
-    in_training = true,    -- also show in the training area (the game has its own move log there, but no guide)
-    show_wire = true,      -- list the wirebug (silkbind) moves too; the game's own hint already shows them while LT is held
-    only_open = false,     -- on = list a move only while the game accepts its input (Rise's input windows are short)
-    font = 3.0,            -- text height, % of the screen height
-    margin_x = 1.0,        -- distance of the list from the right screen edge, % of the screen width
-    margin_y = 1.5,        -- distance of the list from the top screen edge, % of the screen height
-    line_gap = 6,          -- extra pixels between lines
-    color = 0xFFFFFFFF,    -- list text (ABGR): white, so the yellow Y button stands out
+    native = true,         -- game's own text objects (game font, button icons); off = REFramework text
+    in_training = true,
+    show_wire = true,      -- the game's own hint already lists the wirebug moves while LT is held
+    only_open = false,     -- list a move only while its input window is open; Rise's windows are short
+    font = 3.0,            -- % of the screen height
+    margin_x = 1.0,        -- % of the screen width, from the right edge
+    margin_y = 1.5,        -- % of the screen height, from the top
+    line_gap = 6,          -- pixels
+    color = 0xFFFFFFFF,    -- ABGR, white so the yellow Y button stands out
     cfg_version = CFG_VERSION,
-    button_colors = true,  -- button labels in the pad colours (Y yellow, B red, X blue, A green)
-    backdrop = 0.5,        -- opacity of the black backdrop behind list lines, 0 = none
-    list_fade = 0.10,      -- seconds a new set takes to fade in
-    list_hold = 0.12,      -- seconds a line stays after its move stops being offered (stops the list flickering on a press)
-    hi_color = 0xFF00FFFF, -- the move just done
+    button_colors = true,
+    backdrop = 0.5,        -- opacity, 0 = none
+    list_fade = 0.10,      -- seconds
+    list_hold = 0.12,      -- seconds a line stays after its move ends, against flicker (dual blades only)
+    hi_color = 0xFF00FFFF, -- hi_ = label of the move just done
     hi_outline_color = 0xFF000000,
-    hi_x = 33.0,           -- where the label's RIGHT end settles, % of the screen width from the right edge (Wilds: 32.8)
-    hi_y = 9.5,            -- and % of the screen height from the top (Wilds: 9.5)
-    hi_time = 3.0,         -- seconds the label stays (a new move replaces it at once)
-    hi_fade = 0.3,         -- seconds of fade-out at the end
-    hi_scale = 1.25,       -- label size relative to the list text
-    hi_bold = 2,           -- extra weight in pixels, 0 = normal
-    hi_outline = 5,        -- outline in pixels, 0 = none
-    hi_anim = 0.16,        -- seconds of the whole press animation (line lights up, slides off, label appears)
+    hi_x = 33.0,           -- % of the screen width from the right edge to the label's right end (Wilds 32.8)
+    hi_y = 9.5,            -- % of the screen height from the top (Wilds 9.5)
+    hi_time = 3.0,         -- seconds
+    hi_fade = 0.3,         -- seconds
+    hi_scale = 1.25,       -- relative to the list text
+    hi_bold = 2,           -- extra pixels of weight, 0 = normal
+    hi_outline = 5,        -- pixels, 0 = none
+    hi_anim = 0.16,        -- seconds
 }
 
 local function load_settings()
@@ -53,7 +49,7 @@ load_settings()
 local DATA = {}
 local LOG_LIMIT = 1500
 local log_lines = 0
-local DEBUG = false      -- true = write the move-by-move log (file writes on every move change); off for play
+local DEBUG = false      -- writes to the log file on every move change, keep off for play
 
 local function log(s, always)
     if not (DEBUG or always) or log_lines >= LOG_LIMIT then return end
@@ -73,12 +69,10 @@ do
     end
 end
 
--- Per weapon, a state's name id -> the name id of the row that leads there when no row carries the state's own name,
--- for the press mark: light bowgun Elemental Reload runs in the states named Reload, a heavy bowgun charge releases
--- into the states named Fire.
+-- per weapon, a state's name id -> name id of the row that leads into it, where no row carries the state's own name
 local TWINS = {}
 
--- a weapon's table is read the first time that weapon is used (reading all 14 at once stalls a frame)
+-- loaded on first use: reading all 14 tables at once stalls a frame
 local function data_for(weapon)
     if DATA[weapon] ~= nil then return DATA[weapon] end
     local ok, d = pcall(json.load_file, "rise_action_guide/" .. weapon .. ".json")
@@ -87,7 +81,7 @@ local function data_for(weapon)
         log("data " .. weapon .. ": not loaded", true)
         return false
     end
-    if d.lists then      -- packed table (rise_guide_pack.py): row lists stored once, nodes point at them
+    if d.lists then      -- format written by rise_guide_pack.py
         for _, n in pairs(d.nodes) do
             n.rows = d.lists[n.l + 1] or {}
             n.tag = n.t
@@ -98,9 +92,6 @@ local function data_for(weapon)
     TWINS[weapon] = d.twins or {}
     return d.nodes
 end
-
--- ---------------------------------------------------------------------------------------------------------------
--- Move and button text, asked from the game itself (the same object the training display uses)
 
 local TEXT, TEXT_RETRY, MISS = {}, {}, { at = nil }
 local msg_get, combo_td
@@ -113,8 +104,8 @@ local PAD = {
 }
 local DIR = { U = " up", D = " down", L = " left", R = " right" }
 
-local function button(k)      -- Switch-style tag name to an Xbox pad label
-    -- The gunners' Silkbind button is RB: light bowgun RB + Y started Silkbind Glide in game (2026-12-19), RT + Y did not.
+local function button(k)      -- icon tags carry Switch names, the list shows Xbox labels
+    -- the gunners' Silkbind button is RB, not RT
     if k == "Gunner_RT" then return "RB" end
     k = k:gsub("^Blader_", ""):gsub("^Gunner_", ""):gsub("^Bowgun_", ""):gsub("^Bow_", ""):gsub("_SP$", "")
     local hold = ""
@@ -133,8 +124,7 @@ local function plain(s)
     return (s:gsub("<[^>]*>", ""))
 end
 
--- Bowgun moves without a move-list name carry SWITCH_NAME + the switch skill's ActionId: their name is the one the
--- switch skill menu shows. Some of those names only point to another text (<REF name>), which is read by its name.
+-- name ids from SWITCH_NAME up are bowgun switch-skill ActionIds, named as in the switch skill menu
 local SWITCH_NAME = 10000
 local function switch_name(id)
     local msg = sdk.find_type_definition("via.gui.message")
@@ -151,8 +141,7 @@ local function switch_name(id)
     return ""
 end
 
--- Button text and move name of a row in the player's language, from the game's training move list.
--- The helper is made per lookup: a kept one is freed under the script by REFramework builds older than b41a1b2.
+-- made per lookup: older REFramework builds free a kept AttackCombo under the script
 local function text_once(cmd, name)
     combo_td = combo_td or sdk.find_type_definition("snow.gui.AttackCombo")
     local combo = combo_td:create_instance(false)
@@ -172,14 +161,14 @@ local function text_failed(key, now)
     MISS.at = MISS.at or now
 end
 
--- returns the button text, the move name and the raw button text (with icon tags) of a row; remembered per pair
+-- returns button text, move name and raw button text (with icon tags)
 local function text(cmd, name)
     local key = cmd .. ":" .. name
     local t = TEXT[key]
     if t then return t[1], t[2], t[3] end
     local c, n = "", "move " .. name
     local now = os.clock()
-    if TEXT_RETRY[key] and now - TEXT_RETRY[key] < TEXT_RETRY_SECONDS then      -- failed a moment ago
+    if TEXT_RETRY[key] and now - TEXT_RETRY[key] < TEXT_RETRY_SECONDS then
         MISS.at = MISS.at or now
         return c, n, c
     end
@@ -204,9 +193,6 @@ local function text(cmd, name)
     return c, n, raw
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- The hunter's current state-machine node and motion frame
-
 local st = { weapon = nil, node = nil, rows = {}, hi = nil, hiAt = 0, err = nil }
 local PTYPE = {
     GreatSword = "greatsword", LongSword = "longsword", ShortSword = "shortsword", DualBlades = "dualblades",
@@ -217,7 +203,7 @@ local PTYPE = {
 local NODE_METHODS = {
     "getCurrentNodeID(System.UInt32)", "getCurrentNodeId(System.UInt32)", "getCurrentNodeID", "getCurrentNodeId",
 }
-local LOOKUP_SECONDS = 1      -- the player and its components are looked up again this often, not every frame
+local LOOKUP_SECONDS = 1
 local game = { motion_type = nil, fsm_type = nil, node_method = nil, find_player = nil }
 
 local function find_node_method(fsm)
@@ -249,7 +235,7 @@ local function player_components(pl, addr)
     return c
 end
 
--- the calls made every frame go through method objects found once (no lookup by name each time)
+-- runs every frame: use cached method objects, never a lookup by name
 local function current()
     local now = os.clock()
     if not st.pm or now - st.pmAt > LOOKUP_SECONDS then
@@ -273,7 +259,7 @@ local function current()
     st.pl = pl
     if not c.fsm then return end
     if game.node_method == nil then
-        game.node_method = false      -- searched once; a failed search is not repeated every frame
+        game.node_method = false      -- set first, so a search that throws is not repeated every frame
         game.node_method = find_node_method(c.fsm)
         log("node id method: " .. tostring(game.node_method))
     end
@@ -284,17 +270,13 @@ local function current()
     return id, frame
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- Conditions on a row, asked from the game
-
-local LIVE_READ_SECONDS = 0.1      -- the game's own command check makes a helper object per call: ten times a second
+local LIVE_READ_SECONDS = 0.1      -- the game's command checks make a helper object per call
 
 -- wirebug conditions on a row (game enum CommandConditionCommon): 2 and 4 need one ready wirebug, 3 needs two
 local WIRE_COND_ONE, WIRE_COND_TWO, WIRE_COND_ONE_B = 2, 3, 4
 local WIRE_SKILL_NONE = 73      -- game enum snow.player.WireSkill: the row names no wirebug skill
 local WIRE = { at = -9 }
 
--- the cost of each wirebug skill: PlayerManager._PlayerUserDataWireSkillSubtractGage._SkillData[skill]._SubtractGauge
 local function read_wire_costs()
     local arr = sdk.get_managed_singleton("snow.player.PlayerManager")
         :get_field("_PlayerUserDataWireSkillSubtractGage"):get_field("_SkillData")
@@ -373,29 +355,27 @@ local function wire_ok(cond, skill)
     return WIRE.n >= need
 end
 
--- Live conditions written into the tables by the builder (row field wc). Codes from 1000 up are read from the player
--- here; codes below 1000 are the weapon's own condition enum (rise_wp_enums.txt), asked through the game's check.
+-- row field wc: codes below 1000 are the weapon's condition enum (rise_wp_enums.txt)
 local COND = {
     INPUT_RULE = 1000,          -- + weapon input rule (row field wk)
     GLAIVE_EXTRACT = 2000,      -- + 0 red, 1 white, 2 orange: that extract is held
-    LS_GAUGE_AT_LEAST = 2020,   -- + level: long sword spirit gauge at least that level
+    LS_GAUGE_AT_LEAST = 2020,   -- + spirit gauge level
     HAMMER_CHARGE_LEVEL = 2030, -- + level
     HAMMER_CHARGE_MODE = 2040,  -- + mode: 0 none, 1 Strength, 2 Courage
     HAMMER_COURAGE_SWINGS = 2050, -- + swing count
-    HAMMER_END = 2060,          -- first code after the hammer codes
+    HAMMER_END = 2060,
     BOW_COATING_SET = 2060,
-    GL_FIRE_COOLED = 2061,      -- gunlance Wyvern's Fire has cooled down
+    GL_FIRE_COOLED = 2061,
     GL_SHELLS_LEFT = 2062,
-    BOW_CHARGE_LV2 = 2063,      -- bow charge level Lv2 or higher
-    COMMON = 3000,              -- + the command's common condition (row field cc), asked through the game's check
+    BOW_CHARGE_LV2 = 2063,
+    COMMON = 3000,              -- + the command's common condition (row field cc)
 }
--- Common conditions that need stamina (CommandConditionCommon 1 CmnStaminaEnoughEscape, 4 wirebug and stamina);
--- the others are wirebug counts, which wire_ok reads with the skill's own cost.
+-- CommandConditionCommon 1 CmnStaminaEnoughEscape, 4 wirebug and stamina; the other values are wirebug counts
 local STAMINA_CONDS = { [1] = true, [4] = true }
-local STATE_SELECTOR = 100      -- a row slot from 100 up is a state selector: live condition COND.GLAIVE_EXTRACT + slot - 100
+local STATE_SELECTOR = 100      -- switch-skill slots from here up select a glaive extract state
 local GLAIVE_EXTRACT_FIELDS = { [0] = "_RedExtractiveTime", [1] = "_WhiteExtractiveTime", [2] = "_OrangeExtractiveTime" }
 local LS_GAUGE_FIELD = "_LongSwordGaugeLv"      -- 3 at the red gauge
--- Weapon input rules that hide a state the guide can read (row field wk = _commandWpEnum); rules not listed are not checked
+-- row field wk = _commandWpEnum; rules not listed are not checked
 local WK = { Lance = { [5] = "isEnableChainDeathMatch" } }      -- Closed Jump: only with the Twin Vine rope
 local WC = { vals = {}, at = 0 }
 
@@ -405,7 +385,7 @@ local function ls_gauge_at_least(level)
         WC.gauge_readable = ok and type(v) == "number"
         if not WC.gauge_readable then log("long sword gauge not readable: " .. tostring(v), true) end
     end
-    if not WC.gauge_readable then return true end      -- do not hide anything
+    if not WC.gauge_readable then return true end
     return st.pl:get_field(LS_GAUGE_FIELD) >= level
 end
 
@@ -422,8 +402,7 @@ local function input_rule_ok(rule)
     return st.pl:call(method)
 end
 
--- PlayerFsm2Command<Weapon>.checkCommandCondition(player) on a helper object of that class whose _ConditionWpEnum is
--- set to the row's value; the helper is made for each check and not kept, like the text helper
+-- helper made per check and not kept, for the same reason as in text_once
 local function game_condition_ok(wc)
     if WC.ptype ~= st.ptype then
         WC.ptype = st.ptype
@@ -434,8 +413,7 @@ local function game_condition_ok(wc)
     return cmd:call("checkCommandCondition", st.pl)
 end
 
--- PlayerFsm2Command.checkCommandCondition(player) on a helper object whose _ConditionCommonEnum is set: false with too
--- little stamina for a dodge (checked in game 2026-12-19 with the stamina set to 0)
+-- false with too little stamina for a dodge
 local function common_condition_ok(cc)
     local cmd = sdk.find_type_definition("snow.player.fsm.PlayerFsm2Command"):create_instance(false)
     cmd:set_field("_ConditionCommonEnum", cc)
@@ -464,12 +442,12 @@ local function wc_once(wc)
     return game_condition_ok(wc)
 end
 
-local WC_FAIL_LIMIT = 3      -- after this many failed checks the conditions are not asked again this session
+local WC_FAIL_LIMIT = 3
 
 local function wc_eval(wc)
     if WC.broken then return true end
     local ok, v = pcall(wc_once, wc)
-    if not ok then ok, v = pcall(wc_once, wc) end      -- once more before giving up
+    if not ok then ok, v = pcall(wc_once, wc) end
     if ok then return v == true end
     WC.fails = (WC.fails or 0) + 1
     if WC.fails >= WC_FAIL_LIMIT then WC.broken = true end
@@ -488,12 +466,11 @@ local function wp_ok(wc)
     return v
 end
 
--- asks the conditions of the current state again; true when an answer changed.
--- plain_reads_only = only the plain reads of the player (codes from COND.INPUT_RULE up)
+-- true when an answer changed; plain_reads_only skips the codes asked through a game check object
 local function wc_refresh(plain_reads_only)
     local changed = false
     for wc, old in pairs(WC.vals) do
-        if not plain_reads_only or wc >= COND.INPUT_RULE then
+        if not plain_reads_only or (wc >= COND.INPUT_RULE and wc < COND.COMMON) then
             local v = wc_eval(wc)
             if v ~= old then
                 WC.vals[wc] = v
@@ -506,9 +483,9 @@ end
 
 local REPL = {}
 local replace_m
-local REPL_KEY_STRIDE = 8      -- cache key: slot * stride + option
+local REPL_KEY_STRIDE = 8
 
--- is this switch-skill slot / option the equipped one (asked from the game, cached per state)
+-- REPL is cleared on each state change (enter_node)
 local function replace_ok(slot, option)
     if slot == 0 then return true end
     if slot >= STATE_SELECTOR then return wp_ok(COND.GLAIVE_EXTRACT + slot - STATE_SELECTOR) == (option == 1) end
@@ -535,13 +512,9 @@ local function is_wire_row(r)
     return r.ws or wirebugs_needed(r.cc or 0) > 0
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- The list for a state
-
 local FAR = 1e9
 
--- the frame range in which this state's answer stays the same: until a row's window closes (frame > e) or opens
--- (frame >= s - p); valid while lo < frame <= hi
+-- frames for which the list stays valid (lo < frame <= hi): until a row's window closes or opens
 local function stable_range(node, frame)
     local lo, hi = -FAR, FAR
     if node.link then return lo, hi end
@@ -573,9 +546,7 @@ local function row_available(r, frame)
     return wire_ok(r.cc or 0, r.ws) and switch_skills_ok(r)
 end
 
--- one prompt per input: of the rows still open or upcoming for that input, the one whose window opens first.
--- A command can give moves with different buttons (lance Guard Dash on the dodge command, gunlance B: Shelling or
--- Charged Shelling when held), so the key is command, weapon input rule and button.
+-- the button is part of the key: one command can give moves on different buttons (lance Guard Dash on the dodge)
 local function best_row_per_input(node, frame)
     local best, order = {}, {}
     for _, r in ipairs(node.rows) do
@@ -599,8 +570,8 @@ local function build_lines(best, order, frame)
             seen[k] = true
             local cs, n, raw = text(r.tc, r.tn)
             local e = { key = k, tn = r.tn, c = cs, n = n, raw = raw, s = r.s, open = frame >= r.s - r.p, wk = r.wk }
-            -- two inputs that read as the same button: keep the one whose window opens first
-            local bk = cs ~= "" and ("b:" .. cs) or ("n:" .. n)      -- rows without button text are kept apart by name
+            -- different inputs can show the same button text
+            local bk = cs ~= "" and ("b:" .. cs) or ("n:" .. n)
             local at = seen[bk]
             if not at then
                 out[#out + 1] = e
@@ -613,8 +584,7 @@ local function build_lines(best, order, frame)
     return out
 end
 
--- a move offered both by a common command and by a weapon input rule (glaive Kinsect: Fire: RT+RB, and rule 4 shown
--- as RT+LT, which does nothing): keep the common command's line only
+-- glaive Kinsect: Fire comes as RT+RB and again from rule 4 as RT+LT, which does nothing
 local function drop_rule_duplicates(out)
     local common = {}
     for _, e in ipairs(out) do
@@ -625,8 +595,7 @@ local function drop_rule_duplicates(out)
     end
 end
 
--- lines are ordered by their button (face buttons, then RT/RB, then LT combinations), so a move does not jump to
--- another line when the state changes
+-- a fixed order by button, so a move does not jump lines when the state changes
 local function button_order(c)
     local k = 100
     if c:find("LT") or c:find("LB") then
@@ -657,8 +626,7 @@ local function sort_by_button(out)
     table.sort(out, function(a, b) return a.sk < b.sk end)
 end
 
--- every move reachable from here (also those not listed: same button as a listed row, or a later window), for the
--- pressed highlight
+-- also moves not listed (same button as a listed row, or a later window), for the press highlight
 local function reachable_moves(node)
     local alt = {}
     for _, r in ipairs(node.rows) do
@@ -689,7 +657,7 @@ local function rows_for(id, frame)
         st.rk_lo, st.rk_hi = -FAR, FAR
         return {}, nil
     end
-    if node.link then frame = -1 end      -- lead-in to a move: that move's prompts, none open yet
+    if node.link then frame = -1 end      -- lead-in state: the next move's prompts, none open yet
     st.rk_lo, st.rk_hi = stable_range(node, frame)
     local best, order = best_row_per_input(node, frame)
     local out = build_lines(best, order, frame)
@@ -699,24 +667,19 @@ local function rows_for(id, frame)
     return out, node.tag
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- Game-text renderer. The mod creates its own GUI object from the game's training display layout
--- (gui/03_Lobby/Training_Area/Training_HUD.gui), hides everything in it except two text objects, and writes the guide
--- into them: the tips text (font slot 0, the game's list font; button tags such as <ICON PAD_X> become real icons)
--- for the list, and the "Total damage" title text (font slot 3) for the move just done.
--- GameObject.create + createComponent(via.gui.GUI) + set_Asset(GUIResourceHolder) works in quests and in the training area.
+-- game-text renderer: a copy of the training HUD with all but two of its text objects hidden
 
-local LAYOUT_W, LAYOUT_H = 1920, 1080      -- layout coordinates of the GUI
-local REGION_W, REGION_H = 900, 600        -- size of the list text's box
+local LAYOUT_W, LAYOUT_H = 1920, 1080
+local REGION_W, REGION_H = 900, 600
 local GUI_FILE = "gui/03_Lobby/Training_Area/Training_HUD.gui"
 local PAGE_ALIGN_RIGHT_TOP = 2             -- via.gui page alignment
 local ANCHOR_RIGHT_TOP = 6                 -- via.gui.ResolutionAdjustAnchor.RightTop
 local SCALE_FIT_SMALL_AXIS = 2             -- via.gui.ResolutionAdjustScale.FitSmallRatioAxis, the game's own for this panel
-local LAYOUT_WAIT_FRAMES = 1200            -- give up if the layout has not loaded after this many frames
+local LAYOUT_WAIT_FRAMES = 1200
 local NATIVE_FAIL_LIMIT = 3
 local RECHECK_SECONDS = 0.5
-local LEFT_READS = { 0.03, 0.08, 0.2 }      -- seconds after a change at which the list's left edge is read
-local HOLD_FOR = { DualBlades = true }      -- weapons whose lists get the removal delay (cfg.list_hold)
+local LEFT_READS = { 0.03, 0.08, 0.2 }      -- seconds after a change: the game lays a new text out some frames late
+local HOLD_FOR = { DualBlades = true }      -- cfg.list_hold applies only to these
 
 local NAT = { name = "rise_action_guide_ui", at = -9, stage = 0, fails = 0 }
 
@@ -776,7 +739,7 @@ local function set_text_box(t, font_px, box_h)
     set_size(t, "get_RegionSize", "set_RegionSize", REGION_W, box_h)
 end
 
--- fade: via.gui.Panel.set_ColorScale (r,g,b,a multipliers for the panel and everything under it)
+-- ColorScale multiplies the panel and everything under it
 local function set_alpha(panel, key, a)
     a = math.max(0, math.min(1, a))
     a = math.floor(a * 50 + 0.5) / 50
@@ -784,7 +747,7 @@ local function set_alpha(panel, key, a)
     NAT[key] = a
     local ok, err = pcall(function()
         local c = panel:call("get_ColorScale")
-        c.w = a      -- a 4-number vector: x,y,z = red, green, blue; w = opacity
+        c.w = a      -- w = opacity
         panel:call("set_ColorScale", c)
     end)
     if not ok then
@@ -809,7 +772,6 @@ local function hide_siblings(first, keep)
     end
 end
 
--- list: keep only the tips text (a Text directly under pnl_Weapon_Info)
 local function keep_list_text(info)
     local c = info:call("get_Child")
     local txt
@@ -824,7 +786,6 @@ local function keep_list_text(info)
     return txt
 end
 
--- label: keep only the title text of the combo damage panel
 local function keep_label_text(combo)
     local dmg = nat_find(combo, "pnl_Combo_Damage")
     local label = dmg and nat_find(dmg, "txt_Combo_Damage_Title")
@@ -833,7 +794,6 @@ local function keep_label_text(combo)
     return label
 end
 
--- offsets of the label's parents below pnl_Combo, plus the label's own position
 local function label_offset(label)
     local x, y = 0, 0
     local o = label:call("get_Parent")
@@ -878,8 +838,7 @@ local function nat_setup()
         txt:call("set_PageAlignment", PAGE_ALIGN_RIGHT_TOP)
         label:call("set_PageAlignment", PAGE_ALIGN_RIGHT_TOP)
     end)
-    -- both panels are placed from the right edge: anchor them there (the game anchors this layout to the left), or on
-    -- screens wider than 16:9 they stay inside the middle 16:9 area
+    -- the game anchors this layout left: without this, wider than 16:9 screens keep the panels in the middle 16:9
     for _, p in ipairs({ info, combo }) do
         p:call("set_ResolutionAdjust", true)
         p:call("set_ResAdjustAnchor", ANCHOR_RIGHT_TOP)
@@ -932,8 +891,7 @@ end
 
 local function nat_ensure()
     local now = os.clock()
-    -- while the new object's layout is still loading, look every frame: the layout arrives showing everything (the game's
-    -- whole training display, which flashes if this looks less often)
+    -- every frame while loading: the layout arrives showing the whole training HUD, which flashes otherwise
     local loading = NAT.go and not NAT.ready
     if not loading and now - NAT.at < RECHECK_SECONDS then return end
     NAT.at = now
@@ -954,7 +912,6 @@ local function update_sizes(fs)
     end
 end
 
--- list: one text, a line per move: name, then its buttons; right-aligned, right end at the margin
 local function take_new_rows()
     if NAT.rowsRef == st.rows then return end
     NAT.rowsRef = st.rows
@@ -964,8 +921,7 @@ local function take_new_rows()
     NAT.wantLines = lines
 end
 
--- Dual blades only (a press passes through short states whose lists only lack lines, which flickered): a list that
--- only removes lines must last cfg.list_hold seconds before the lines are taken away. Other weapons: at once.
+-- a dual blades press passes through short states with fewer lines; without the hold the list flickers
 local function only_removes_lines()
     local hold = HOLD_FOR[st.ptype or ""] and cfg.list_hold > 0
     if not (hold and NAT.msg ~= nil and NAT.msg ~= "" and NAT.shown ~= nil) then return false end
@@ -986,7 +942,7 @@ local function show_wanted_list(now)
         NAT.holdAt = nil
     end
     if NAT.holdAt and now - NAT.holdAt < cfg.list_hold then return end
-    local fresh = NAT.msg == nil or NAT.msg == ""      -- a list that appears where none was fades in whole
+    local fresh = NAT.msg == nil or NAT.msg == ""      -- only a list that appears from nothing fades in
     NAT.msg = NAT.want
     NAT.shown = {}
     for _, l in ipairs(NAT.wantLines) do NAT.shown[l] = true end
@@ -1005,14 +961,12 @@ local function place_list()
     return px
 end
 
--- The list area is closed to the label: the list's left edge is read from the text object itself (all lines start
--- at the same x) and the label ends left of it. The game lays a new text out some frames after it was set, so the
--- edge is read at LEFT_READS seconds after each change, not on every frame (that cost time). Only while a label is shown.
+-- the label ends left of the list; reading the edge every frame costs time
 local function read_list_left(now, px, list_shown, label_shown)
     if NAT.leftFor ~= NAT.msg or NAT.leftHi ~= st.hiAt then
         NAT.leftFor, NAT.leftHi, NAT.leftAt, NAT.leftN = NAT.msg, st.hiAt, now, 1
     end
-    local due = NAT.leftN and NAT.leftAt + LEFT_READS[NAT.leftN] or nil      -- when the next read is due, nil = none left
+    local due = NAT.leftN and NAT.leftAt + LEFT_READS[NAT.leftN] or nil      -- nil = no reads left
     if not list_shown then
         NAT.listLeft = nil
     elseif label_shown and due and now >= due then
@@ -1020,7 +974,7 @@ local function read_list_left(now, px, list_shown, label_shown)
         due = NAT.leftN and NAT.leftAt + LEFT_READS[NAT.leftN] or nil
         local r = NAT.txt:call("getCharRect", 1)
         if r.r > r.l then
-            local left = px + r.l      -- the rectangle is in the panel's coordinates (it includes the text's own offset)
+            local left = px + r.l      -- getCharRect is in panel coordinates, text offset included
             if DEBUG and left ~= NAT.listLeft then log(string.format("list left %.0f", left)) end
             NAT.listLeft = left
         end
@@ -1028,7 +982,6 @@ local function read_list_left(now, px, list_shown, label_shown)
     return due
 end
 
--- 0 at the start of the press animation, 1 at its end, eased out
 local function press_progress(hiT)
     local k = cfg.hi_anim > 0 and math.min(1, hiT / cfg.hi_anim) or 1
     return 1 - (1 - k) * (1 - k)
@@ -1040,7 +993,7 @@ local function label_alpha(hiT)
     return math.min(fade_in, fade_out)
 end
 
--- the move just done: as in Wilds, the label starts on the line that was used in the list and moves to its fixed point
+-- as in the Wilds guide: the label starts on the line used and moves to its fixed point
 local function place_label(hiT, fs)
     if NAT.lmsg ~= st.hi.n then
         NAT.lmsg = st.hi.n
@@ -1063,7 +1016,7 @@ local function place_label(hiT, fs)
     end
 end
 
--- until when the next frames can be skipped: list fully faded in, and the label either hidden or sitting still
+-- time until which nat_tick can skip frames
 local function idle_until(label_shown, hiT, due)
     local list_done = (NAT.aList == 1 or NAT.msg == "" or NAT.noAlpha) and NAT.want == NAT.msg
     local t
@@ -1082,7 +1035,6 @@ end
 
 local function nat_tick()
     local now = os.clock()
-    -- nothing to do while the list, the label and the settings are unchanged and no fade or movement is running
     local unchanged = NAT.rowsRef == st.rows and NAT.hiRef == st.hi and NAT.hiAtRef == st.hiAt and not NAT.dirty
     if unchanged and now < (NAT.idleUntil or 0) then return end
     NAT.hiRef, NAT.hiAtRef, NAT.dirty = st.hi, st.hiAt, false
@@ -1108,7 +1060,7 @@ local function nat_tick()
     NAT.idleUntil = idle_until(label_shown, hiT, due)
 end
 
--- true when the game-text renderer drew this frame (the REFramework drawing is then skipped)
+-- true = drawn, the caller then skips the REFramework drawing
 local function native_draw()
     if not cfg.native or NAT.broken then
         if NAT.go then nat_remove() end
@@ -1133,10 +1085,7 @@ local function native_hide()
     end)
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- When the guide hides
-
--- in the training area the game's training display object exists (it is nil everywhere else)
+-- refGuiHud_TrainingInfo is nil outside the training area
 local tr = { at = -9, on = false }
 local function in_training()
     if os.clock() - tr.at > LOOKUP_SECONDS then
@@ -1150,8 +1099,7 @@ local function in_training()
     return tr.on
 end
 
--- the game's own cutscene flag: without it the list draws over monster intros, where the hunter already stands in the
--- quest area; asked ten times a second, not every frame
+-- without it the list draws over monster intros, where the hunter already stands in the quest area
 local cut = { at = -9, on = false }
 local function cutscene()
     if os.clock() - cut.at > LIVE_READ_SECONDS then
@@ -1163,12 +1111,7 @@ local function cutscene()
     return cut.on
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- Per frame
-
--- Full off switch: the per-frame functions are handed to the game only once the guide is on. With "Show the action guide"
--- off when the script loads, nothing of this script runs per frame at all. Switched off during play, each function returns
--- on its first line (one true/false test) and the guide's display object is removed.
+-- registered only once the guide is on, so a guide that starts off costs nothing per frame
 local FRAMES, registered = {}, false
 local function FRAME(fn) FRAMES[#FRAMES + 1] = fn end
 local function register()
@@ -1177,9 +1120,15 @@ local function register()
     for _, fn in ipairs(FRAMES) do re.on_frame(fn) end
 end
 
--- pressed-prompt highlight: the new state's own move was one of the prompts just shown (compared by move name against
--- the last non-empty prompt set: the game often passes through a link state first)
-local function mark_pressed(tag)
+local function hands_over(node, from)
+    for _, i in ipairs(node.h or {}) do
+        if i == from then return true end
+    end
+    return false
+end
+
+-- st.last is the last non-empty list: the game often passes through a link state first
+local function mark_pressed(tag, continued)
     local hit, line
     for i, r in ipairs(st.last) do
         if r.tn == tag[2] then hit, line = r, i end
@@ -1194,10 +1143,12 @@ local function mark_pressed(tag)
         hit = st.last.alt[tag[2]]
         line = 1
         for i, r in ipairs(st.last) do
-            if r.c == hit.c then line = i end      -- shown on the line of the same button
+            if r.c == hit.c then line = i end
         end
     end
-    if hit then
+    if hit and continued and st.hi and st.hi.tn == hit.tn and os.clock() - st.hiAt < cfg.hi_time then
+        if DEBUG then log("continues: " .. hit.n) end
+    elseif hit then
         st.hi, st.hiAt, st.hiIdx, st.hiList = hit, os.clock(), line, st.last
         if DEBUG then log("pressed: " .. hit.c .. " " .. hit.n) end
     elseif DEBUG then
@@ -1210,15 +1161,14 @@ end
 local function enter_node(id)
     local node = node_of(id)
     local tag = node and node.tag
-    if tag and st.last then mark_pressed(tag) end
+    if tag and st.last then mark_pressed(tag, hands_over(node, st.node)) end
     st.node = id
     st.logged = false
     REPL = {}
     WC.vals = {}
 end
 
--- plain reads of the player (shells, charge level) are asked every frame, or a line changes frames after the game;
--- the game's own command check is asked ten times a second
+-- plain reads every frame, or a line changes frames after the game; weapon command checks ten times a second
 local function refresh_live_values()
     if WIRE.m and os.clock() - WIRE.at > LIVE_READ_SECONDS then
         WIRE.at = os.clock()
@@ -1229,7 +1179,7 @@ local function refresh_live_values()
         if all then WC.at = os.clock() end
         if wc_refresh(not all) then st.rk_id = nil end
     end
-    if MISS.at and os.clock() - MISS.at > TEXT_RETRY_SECONDS then      -- a text was missing: build the list again
+    if MISS.at and os.clock() - MISS.at > TEXT_RETRY_SECONDS then      -- a move text was missing: rebuild the list
         MISS.at = nil
         st.rk_id = nil
     end
@@ -1248,8 +1198,7 @@ local function log_node(id, frame)
     log(string.format("node %.0f %s f%.0f: %d of %d rows: %s", id, tostring(st.nname), frame, #st.rows, st.total or -1, rows))
 end
 
--- one step of the guide: which state and frame the player is in, and the list for it (kept in a named function so no
--- new function object is made every frame)
+-- a named function, so pcall gets no new closure every frame
 local function tick()
     local id, frame = current()
     if not id then
@@ -1268,14 +1217,11 @@ local function tick()
     if DEBUG and not st.logged then log_node(id, frame) end
 end
 
--- ---------------------------------------------------------------------------------------------------------------
--- REFramework text drawing, used when "Draw with the game's own text" is off
-
 local imgui_font = { list = nil, label = nil, list_px = nil, label_px = nil }
 local BTN_COLORS = { Y = 0xFF00D7FF, B = 0xFF4040F0, X = 0xFFF09040, A = 0xFF40D040 }
 local SHADOW = 0xFF000000
 local WINDOW_PADDING = 2      -- ImGuiStyleVar_WindowPadding
--- no title bar, resize, move, scrollbar, collapse, background, or inputs
+-- ImGuiWindowFlags NoTitleBar, NoResize, NoMove, NoScrollbar, NoCollapse, NoBackground, NoMouseInputs
 local WINDOW_FLAGS = 1 + 2 + 4 + 8 + 32 + 128 + 512
 
 local function fade(col, a)
@@ -1288,7 +1234,6 @@ local function text_at(t, x, y, c)
     imgui.text_colored(t, c)
 end
 
--- label text: bold by cfg.hi_bold px with an outline of cfg.hi_outline px
 local function put_label(t, col, shadow, x, y)
     local b, o = math.floor(cfg.hi_bold), math.floor(cfg.hi_outline)
     for d = o, 1, -2 do
@@ -1309,7 +1254,6 @@ local function put_label(t, col, shadow, x, y)
     end
 end
 
--- text with a thin dark edge, or the bold outlined label
 local function put(t, col, a, x, y, label)
     local shadow = fade(label and cfg.hi_outline_color or SHADOW, a * 0.9)
     col = fade(col, a)
@@ -1325,7 +1269,7 @@ local function put(t, col, a, x, y, label)
     text_at(t, x, y, col)
 end
 
--- caption-style backdrop behind one line: black, cfg.backdrop opaque in the middle, feathered on all four sides
+-- six stacked rects feather the edges and add up to cfg.backdrop in the middle
 local function backdrop(x, y, tw, th, a, fpx)
     if cfg.backdrop <= 0 or a <= 0 then return end
     local each = 1 - (1 - cfg.backdrop * math.min(1, a)) ^ (1 / 6)
@@ -1347,8 +1291,7 @@ local function load_fonts(fpx, bpx)
     end
 end
 
--- one list line, as in Wilds: move name, then its button, the line's right end on the list's right edge.
--- L holds the layout of this frame, and the left edge of the lines drawn in place (the label ends left of it)
+-- L.listLeft collects the left edge of the lines drawn in place; the label ends left of it
 local function draw_row(L, r, i, a, col, dx, dy, no_backdrop)
     local nw = imgui.calc_text_size(r.n).x
     local bw = imgui.calc_text_size(r.c).x
@@ -1361,8 +1304,7 @@ local function draw_row(L, r, i, a, col, dx, dy, no_backdrop)
     put(r.c, (cfg.button_colors and BTN_COLORS[r.c]) or col, a, x + nw + sp, y, false)
 end
 
--- Wilds: the line used lights up in place, the rest of the old set fades away, the line slides off to the left and down
--- and fades while the move's label appears at its fixed point
+-- as in the Wilds guide: the used line lights up and slides off while the label appears
 local function draw_press_animation(L, k, screen_w)
     for i, r in ipairs(st.hiList) do
         if i ~= st.hiIdx then
@@ -1379,7 +1321,6 @@ local function draw_list(L, a)
     for i, r in ipairs(st.rows) do draw_row(L, r, i, a, cfg.color, 0, 0, false) end
 end
 
--- the move just done: name only, always at the same point, until the next move or cfg.hi_time
 local function draw_label(L, hiT, sz)
     local T = cfg.hi_anim
     local fade_in = T > 0 and (hiT - T * 0.6) / (T * 0.4) or 1
@@ -1398,20 +1339,18 @@ local function imgui_draw()
     local now = os.clock()
     local fpx = math.max(10, math.floor(sz.y * cfg.font / 100))
     load_fonts(fpx, math.floor(fpx * cfg.hi_scale))
-    -- a new prompt set fades in
     local sig = {}
     for _, r in ipairs(st.rows) do sig[#sig + 1] = r.key end
     sig = table.concat(sig, ",")
     if sig ~= st.sig then st.sig, st.sigAt = sig, now end
     local hiT = st.hi and (now - st.hiAt) or 99
     local list_alpha = cfg.list_fade > 0 and (now - (st.sigAt or 0)) / cfg.list_fade or 1
-    -- one transparent window over the top of the screen: positions below are screen pixels
+    -- the window starts at 0,0, so positions inside are screen pixels
     imgui.set_next_window_pos(Vector2f.new(0, 0), 1)
     imgui.set_next_window_size(Vector2f.new(sz.x, sz.y * 0.6), 1)
     local padded = pcall(imgui.push_style_var, WINDOW_PADDING, Vector2f.new(0, 0))
     if imgui.begin_window("rise action guide", true, WINDOW_FLAGS) then
         local right = sz.x * (1 - cfg.margin_x / 100)
-        -- listLeft: left edge of the widest list line drawn this frame; the label ends left of it
         local L = { fpx = fpx, right = right, top = sz.y * cfg.margin_y / 100, lh = fpx + cfg.line_gap, listLeft = right }
         imgui.push_font(imgui_font.list)
         if hiT < cfg.hi_anim then
@@ -1452,14 +1391,11 @@ FRAME(function()
         st.err = err
         log("frame error: " .. tostring(err), true)
     end
-    if native_draw() then return end      -- drawn with the game's own text objects
+    if native_draw() then return end
     imgui_draw()
 end)
 
--- ---------------------------------------------------------------------------------------------------------------
--- The game's target-camera icons (monster icons with the right-stick mark, top right in quests, snow.gui.GuiHud_TgCamera)
--- sit where the guide goes. Hidden through the game's own HUD object: GuiManager.refGuiHud_TgCamera -> its GameObject ->
--- via.gui.GUI and its View. Checked once a second; shown again if the option is turned off.
+-- the target-camera icons (snow.gui.GuiHud_TgCamera, top right in quests) sit where the guide goes
 
 local tg = { at = 0, off = false }
 
@@ -1504,18 +1440,15 @@ local function target_icon()
     end
 end
 
-target_restore = function()      -- show the game's icons again at once
+target_restore = function()      -- at once, not after the once-a-second check
     tg.at = 0
     target_icon()
 end
 FRAME(target_icon)
 
--- ---------------------------------------------------------------------------------------------------------------
--- Settings menu
-
 local function byte_of(x) return math.floor(math.max(0, math.min(1, x)) * 255 + 0.5) end
 
-local function color_edit(label, col)      -- colour editor for an ABGR value
+local function color_edit(label, col)      -- cfg colours are ABGR
     local function channel(shift) return ((col >> shift) & 0xFF) / 255 end
     local v = Vector4f.new(channel(0), channel(8), channel(16), channel(24))
     local changed, nv = imgui.color_edit4(label, v)

@@ -7,10 +7,6 @@ Rise Action Guide is a REFramework script for Monster Hunter Rise: Sunbreak that
 - Bowgun names come from the game's Hunter's Notes controls and switch skill list, since the bowgun move data has no names of its own.
 - The list can be hidden in the training area, which has its own move log.
 
-Known issues
-
-- When one move plays through two steps, the pressed move can flash twice.
-
 Made for the Steam version of the game, version 16.0.2. Needs REFramework (https://github.com/cerroverb/REFramework-HDR/releases or https://github.com/praydog/REFramework). Install the release zip with Fluffy Mod Manager by dragging it into Fluffy and enabling it under Manage Mods, and uninstall it there too.
 
 To install by hand, copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Files can be copied while the game runs and apply on the next start. To uninstall by hand, delete reframework/autorun/rise_action_guide.lua and the folder reframework/data/rise_action_guide.
