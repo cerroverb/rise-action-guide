@@ -1,4 +1,4 @@
--- Rise Action Guide v0.96: the moves that can follow the hunter's current move, with their buttons, everywhere
+-- Rise Action Guide v0.97: the moves that can follow the hunter's current move, with their buttons, everywhere
 -- Settings (REFramework menu > Rise Action Guide); saved to reframework/data/rise_action_guide_config.json
 
 local CFG_FILE = "rise_action_guide_config.json"
@@ -7,6 +7,7 @@ local CFG_VERSION = 3      -- raise to reset color and only_open in saved settin
 
 local cfg = {
     enabled = true,
+    language = 1,          -- menu language, an index into LANGUAGES
     hide_target_icon = true,
     native = true,         -- game's own text objects (game font, button icons); off = REFramework text
     in_training = true,
@@ -1460,27 +1461,77 @@ end
 
 local menu = { changed = false }
 
+-- Menu language. Auto follows the game's text language.
+local LANGUAGES = { "Auto (game language) / 自動（ゲームの言語）", "English", "日本語" }
+local LANGUAGE_AUTO, LANGUAGE_JAPANESE = 1, 3
+-- via.Language
+local GAME_LANGUAGE_JAPANESE = 0
+-- REFramework's default font, loaded with every character up to U+FFFF so Japanese shows.
+local MENU_FONT = imgui.load_font(nil, imgui.get_default_font_size(), { 0x1, 0xFFFF, 0 })
+
+local JA = {
+    ["Show the action guide"] = "アクションガイドを表示",
+    ["Off: the guide does no work during play."] = "オフ：プレイ中、ガイドは一切動作しません。",
+    ["Hide the target-camera icon (top right)"] = "ターゲットカメラのアイコン（右上）を隠す",
+    ["Draw with the game's own text (game font, real button icons)"] = "ゲーム本来のテキストで描画（ゲームのフォント、本物のボタンアイコン）",
+    ["game-text drawing failed and is off for this session (see "] = "ゲームテキストでの描画に失敗したため、今回の起動中はオフです（参照：",
+    ["Show in the training area too"] = "修練場でも表示",
+    ["List the wirebug moves too (the game's own hint shows them while LT is held)"] = "翔蟲アクションも一覧に表示（LT を押している間はゲーム側のガイドにも表示されます）",
+    ["List a move only once the game accepts its input (as in Wilds)"] = "入力が受け付けられるようになってから技を表示（ワイルズと同じ）",
+    ["List"] = "一覧",
+    ["Text size (% of screen height)"] = "文字サイズ（画面の高さに対する%）",
+    ["Distance from right edge (%)"] = "右端からの距離（%）",
+    ["Distance from top (%)"] = "上端からの距離（%）",
+    ["Line spacing (px)"] = "行間（px）",
+    ["Text colour"] = "文字色",
+    ["Buttons in pad colours"] = "ボタンをコントローラーの色で表示",
+    ["Backdrop opacity"] = "背景の不透明度",
+    ["Fade-in (s)"] = "フェードイン（秒）",
+    ["Dual blades: keep a line this long after it ends (s)"] = "双剣：技の終了後も行を残す時間（秒）",
+    ["Move just done"] = "直前に出した技",
+    ["Colour"] = "色",
+    ["Outline colour"] = "縁取りの色",
+    ["Position: from right edge (%)"] = "位置：右端から（%）",
+    ["Position: from top (%)"] = "位置：上端から（%）",
+    ["Time on screen (s)"] = "表示時間（秒）",
+    ["Fade-out (s)"] = "フェードアウト（秒）",
+    ["Size (x list text)"] = "サイズ（一覧の文字に対する倍率）",
+    ["Bold (px)"] = "太さ（px）",
+    ["Outline (px)"] = "縁取り（px）",
+    ["Press animation (s)"] = "ボタンを押したときのアニメーション（秒）",
+}
+
+local function menu_japanese()
+    if cfg.language ~= LANGUAGE_AUTO then return cfg.language == LANGUAGE_JAPANESE end
+    local gui = sdk.get_native_singleton("via.gui.GUISystem")
+    return sdk.call_native_func(gui, sdk.find_type_definition("via.gui.GUISystem"), "get_MessageLanguage") == GAME_LANGUAGE_JAPANESE
+end
+
+local function tr(label)
+    return menu.japanese and JA[label] or label
+end
+
 local function checkbox(label, key)
     local ch
-    ch, cfg[key] = imgui.checkbox(label, cfg[key])
+    ch, cfg[key] = imgui.checkbox(tr(label), cfg[key])
     menu.changed = menu.changed or ch
     return ch
 end
 
 local function slider(label, key, lo, hi, fmt)
     local ch
-    ch, cfg[key] = imgui.slider_float(label, cfg[key], lo, hi, fmt or "%.2f")
+    ch, cfg[key] = imgui.slider_float(tr(label), cfg[key], lo, hi, fmt or "%.2f")
     menu.changed = menu.changed or ch
 end
 
 local function int_slider(label, key, lo, hi)
     local ch
-    ch, cfg[key] = imgui.slider_int(label, math.floor(cfg[key]), lo, hi)
+    ch, cfg[key] = imgui.slider_int(tr(label), math.floor(cfg[key]), lo, hi)
     menu.changed = menu.changed or ch
 end
 
 local function color_setting(label, key)
-    local ok, changed, col = pcall(color_edit, label, cfg[key])
+    local ok, changed, col = pcall(color_edit, tr(label), cfg[key])
     if ok and changed then
         cfg[key] = col
         menu.changed = true
@@ -1488,7 +1539,7 @@ local function color_setting(label, key)
 end
 
 local function list_menu()
-    if not imgui.tree_node("List") then return end
+    if not imgui.tree_node(tr("List")) then return end
     slider("Text size (% of screen height)", "font", 1.0, 6.0, "%.1f")
     slider("Distance from right edge (%)", "margin_x", 0, 50, "%.1f")
     slider("Distance from top (%)", "margin_y", 0, 50, "%.1f")
@@ -1502,7 +1553,7 @@ local function list_menu()
 end
 
 local function label_menu()
-    if not imgui.tree_node("Move just done") then return end
+    if not imgui.tree_node(tr("Move just done")) then return end
     color_setting("Colour", "hi_color")
     color_setting("Outline colour", "hi_outline_color")
     slider("Position: from right edge (%)", "hi_x", 0, 100, "%.1f")
@@ -1519,15 +1570,20 @@ end
 re.on_draw_ui(function()
     if not imgui.tree_node("Rise Action Guide") then return end
     menu.changed = false
+    imgui.push_font(MENU_FONT)
+    local language_changed
+    language_changed, cfg.language = imgui.combo("Language / 言語", cfg.language, LANGUAGES)
+    menu.changed = language_changed
+    menu.japanese = menu_japanese()
     checkbox("Show the action guide", "enabled")
     if cfg.enabled then
         register()
     else
-        imgui.text("Off: the guide does no work during play.")
+        imgui.text(tr("Off: the guide does no work during play."))
     end
     checkbox("Hide the target-camera icon (top right)", "hide_target_icon")
     checkbox("Draw with the game's own text (game font, real button icons)", "native")
-    if NAT.broken then imgui.text("game-text drawing failed and is off for this session (see " .. LOG_FILE .. ")") end
+    if NAT.broken then imgui.text(tr("game-text drawing failed and is off for this session (see ") .. LOG_FILE .. ")") end
     checkbox("Show in the training area too", "in_training")
     if checkbox("List the wirebug moves too (the game's own hint shows them while LT is held)", "show_wire") then
         st.rk_id = nil
@@ -1541,6 +1597,7 @@ re.on_draw_ui(function()
     end
     imgui.text("weapon table: " .. tostring(st.weapon) .. "   state: " .. tostring(st.node) .. "   rows: " .. #st.rows)
     if st.err then imgui.text("last error: " .. tostring(st.err)) end
+    imgui.pop_font()
     imgui.tree_pop()
 end)
 
