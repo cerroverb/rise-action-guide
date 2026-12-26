@@ -11,7 +11,9 @@ Made for the Steam version of the game, version 16.0.2. Needs REFramework (https
 
 To install by hand, copy the reframework folder from the zip into the game folder, next to MonsterHunterRise.exe. Files can be copied while the game runs and apply on the next start. To uninstall by hand, delete reframework/autorun/rise_action_guide.lua and the folder reframework/data/rise_action_guide.
 
-The settings are in the REFramework menu under Script Generated UI, Rise Action Guide, and are saved to reframework/data/rise_action_guide_config.json.
+The settings are in the REFramework menu (Insert key by default) under Script Generated UI, Rise Action Guide, and are saved to reframework/data/rise_action_guide_config.json.
+
+The list sits at the top right of the screen, where the game shows the target camera icon, so the mod hides that icon by default. To get the icon back, untick "Hide the target-camera icon (top right)" and move the list with "Distance from right edge" and "Distance from top" under List. "Text size" under List makes the list smaller or larger, and "Show the action guide" turns the whole guide off.
 
 The move tables in reframework/data/rise_action_guide were generated from the game's state machine files.
 
